@@ -101,6 +101,7 @@
       title: "Kalkulation",
       accent: "accent-orange",
       modules: [
+        "arbeitsbericht",
         "auftrag-bescheinigungen",
         "planungshilfe-bma",
         "maengelliste",
@@ -184,6 +185,7 @@
   ];
 
   const CARD_TITLES = {
+    "arbeitsbericht": "Arbeitsbericht",
     "auftrag-bescheinigungen": "Auftrag Bescheinigungen",
     "planungshilfe-bma": "Planungshilfe BMA",
     "maengelliste-maengelbeschreibungen": "Mängelliste-MB",
@@ -970,6 +972,7 @@
   }
 
   const KNOWN_ARCHIVE_STORAGE_KEYS = new Set([
+    "arbeitsbericht-archive-v1",
     "auftrag-bescheinigungen-archive-v1",
     "planungshilfe-bma-archive-v1",
     "aufmass-lichtkuppel-archive-v1",
@@ -982,6 +985,7 @@
   ]);
 
   const KNOWN_ARCHIVE_POINTER_STORAGE_KEYS = new Set([
+    "arbeitsbericht-current-archive-id-v1",
     "auftrag-bescheinigungen-current-archive-id-v1",
     "planungshilfe-bma-current-archive-id-v1",
     "aufmass-lichtkuppel-current-archive-id-v1",
@@ -2935,7 +2939,8 @@
 
 	  function moduleUsesToastOnlyStatus(id) {
 	    return [
-	      "auftrag-bescheinigungen",
+	      "arbeitsbericht",
+        "auftrag-bescheinigungen",
 	      "planungshilfe-bma",
 	      "maengelliste",
 	      "maengelliste-bilddoku",
@@ -2967,6 +2972,11 @@
 	      removeStoredModuleSignature(moduleId);
 	      return;
 	    }
+        if (data.type === "fsmobile-actions-changed") {
+          if (event.source !== frame.contentWindow || data.moduleId !== activeModuleId) return;
+          syncModuleActionBar();
+          return;
+        }
 	    if (data.type === "fsmobile-toast") {
 	      if (data.moduleId && data.moduleId !== activeModuleId) return;
 	      showAppToast(String(data.message || ""));
@@ -3089,7 +3099,11 @@
   }
 
   window.FSMOBILE_REPORT_IMPORT = window.FSMOBILE_CREATE_REPORT_IMPORT({
-    modules: MENU_SECTIONS.find(section => section.id === "pruefberichte").modules.map(id => ({ id, title: moduleDisplayName(id) })),
+    modules: MENU_SECTIONS.filter(section => ["pruefberichte", "kalkulation"].includes(section.id))
+      .flatMap(section => section.modules.filter(id => section.id === "pruefberichte" || registry[id]?.apiContract?.capabilities?.import))
+      .map(id => ({ id, title: moduleDisplayName(id) })),
+    calculationModules: MENU_SECTIONS.find(section => section.id === "kalkulation").modules
+      .filter(id => registry[id]?.apiContract?.capabilities?.import),
     unlocked: () => isUnlocked,
     open: openReportForImport,
     flush: flushActiveModuleState,
@@ -3383,6 +3397,7 @@ if (/^pb-/.test(window.FSMOBILE_MODULE_ID || "")) {
 document.documentElement.classList.add("fsmobile-pb-module");
 }
 if ({
+"arbeitsbericht": true,
 "auftrag-bescheinigungen": true,
 "planungshilfe-bma": true,
 "maengelliste": true,
@@ -4667,7 +4682,7 @@ return text;
 function normalizeTechnicianPdfText(value) {
 if (typeof value !== "string") return value;
 // These measurement sheets use the explicitly labelled Name field.
-if (["aufmass-lichtkuppel", "aufmass-haspeltausch", "planungshilfe-lwue-lwa"].includes(window.FSMOBILE_MODULE_ID)) return value;
+if (["arbeitsbericht", "aufmass-lichtkuppel", "aufmass-haspeltausch", "planungshilfe-lwue-lwa"].includes(window.FSMOBILE_MODULE_ID)) return value;
 if (window.FSMOBILE_MODULE_ID === "pb-fluchttuer-steuerungen") {
 return value
 .replace(/^Prüfer(?=\\s+und\\s+)/i, FSMOBILE_TECHNICIAN_LABEL)
@@ -5717,7 +5732,7 @@ var FSMOBILE_PDF_LOGO_TOP_MM = 10;
 var FSMOBILE_PDF_LOGO_RIGHT_MM = 15;
 
 function shouldStampFsmobilePdfLogo() {
-return /^pb-/.test(window.FSMOBILE_MODULE_ID || "") || window.FSMOBILE_MODULE_ID === "auftrag-bescheinigungen" || window.FSMOBILE_MODULE_ID === "planungshilfe-bma" || window.FSMOBILE_MODULE_ID === "aufmass-brandabschottungen" || window.FSMOBILE_MODULE_ID === "aufmass-lichtkuppel" || window.FSMOBILE_MODULE_ID === "aufmass-haspeltausch" || window.FSMOBILE_MODULE_ID === "planungshilfe-lwue-lwa" || window.FSMOBILE_MODULE_ID === "maengelliste" || window.FSMOBILE_MODULE_ID === "maengelliste-bilddoku" || window.FSMOBILE_MODULE_ID === "maengelliste-maengelbeschreibungen";
+return window.FSMOBILE_MODULE_ID === "aufmass-einsteckschloss" || /^pb-/.test(window.FSMOBILE_MODULE_ID || "") || window.FSMOBILE_MODULE_ID === "arbeitsbericht" || window.FSMOBILE_MODULE_ID === "auftrag-bescheinigungen" || window.FSMOBILE_MODULE_ID === "planungshilfe-bma" || window.FSMOBILE_MODULE_ID === "aufmass-brandabschottungen" || window.FSMOBILE_MODULE_ID === "aufmass-lichtkuppel" || window.FSMOBILE_MODULE_ID === "aufmass-haspeltausch" || window.FSMOBILE_MODULE_ID === "planungshilfe-lwue-lwa" || window.FSMOBILE_MODULE_ID === "maengelliste" || window.FSMOBILE_MODULE_ID === "maengelliste-bilddoku" || window.FSMOBILE_MODULE_ID === "maengelliste-maengelbeschreibungen";
 }
 
 function getFsmobilePdfPageWidth(doc) {

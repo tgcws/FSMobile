@@ -927,6 +927,16 @@
       if (payload?.kind !== 'fsmobile-aufmass-export' || payload.version !== 1 || payload.moduleId !== MODULE_ID || !isObject(payload.data?.fields)) throw new Error('format');
       normalize(payload.data); return payload;
     }
+    window.FSMOBILE_REPORT_TRANSFER = window.parent.FSMOBILE_CREATE_CALCULATION_TRANSFER({
+      keys: KEYS, validate: validateImport, normalize, blank, data: collectData,
+      archive: saveArchive,
+      block: () => { clearTimeout(timer); storageBlocked = true; },
+      apply: next => {
+        clearTimeout(timer);
+        if (!commit({ [KEYS.current]: JSON.stringify(next), [KEYS.pointer]: null })) return false;
+        return applyData(next, { persist: false });
+      }
+    });
     async function importFile(file) {
       if (!file) return false;
       try {

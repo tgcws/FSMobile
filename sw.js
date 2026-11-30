@@ -1,6 +1,6 @@
-const CACHE_NAME = "fsmobile-v374";
-const APP_VERSION = "2026-11-06-v374";
-// V374 extends row-local not-testable checks to twelve reports, preserving notes, archives and PDF parity.
+const CACHE_NAME = "fsmobile-v378";
+const APP_VERSION = "2026-11-30-v378";
+// V378 aligns Einsteckschloss section heading colors with the shared UI standard.
 const CACHE_PREFIX = "fsmobile-v";
 const CACHE_BUDGET_MIB = 45;
 const MAX_CACHE_BYTES = CACHE_BUDGET_MIB * 1024 * 1024;
@@ -71,6 +71,7 @@ const CORE_ASSETS = [
   "./anleitung-bsk.js",
   "./anleitung-bs-vorhang.js",
   "./pb-rauchwarnmelder.js",
+  "./arbeitsbericht.js",
   "./auftrag-bescheinigungen.js",
   "./druckpruefung-din-14462.js",
   "./planungshilfe-bma.js",
