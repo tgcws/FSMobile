@@ -116,6 +116,9 @@
           return payload;
         });
         if (cancelled) return lastResult = { ok: false, cancelled: true };
+        if (host.canAccess && candidates.some(entry => !host.canAccess(entry.payload.moduleId))) {
+          throw new Error('Die Datei enthält Module, die für diesen Zugang nicht freigeschaltet sind. Bitte eine freigeschaltete Kalkulation einzeln importieren.');
+        }
         const supported = candidates.filter(entry => allowed.has(entry.payload.moduleId));
         if (!supported.length) throw new Error('Der Berichtstyp dieser Datei ist in dieser App nicht verfügbar.');
         if (supported.length !== candidates.length) throw new Error('Die ZIP enthält einen unbekannten Berichtstyp. Bitte den gewünschten Bericht einzeln importieren.');
@@ -129,7 +132,7 @@
         }
         showProgress('Formular wird geöffnet …');
         const win = await host.open(moduleId);
-        if (cancelled) return lastResult = { ok: false, cancelled: true };
+        if (cancelled || !host.unlocked()) return lastResult = { ok: false, cancelled: true };
         const transfer = win?.FSMOBILE_REPORT_TRANSFER;
         if (!transfer) throw new Error('Das Formular konnte nicht für den Import vorbereitet werden.');
         if (transfer.validate) {
@@ -144,7 +147,7 @@
             { label: 'Entwurf ersetzen', value: 'replace', tone: 'delete' },
             { label: 'Archivieren & importieren', value: 'archive' }
           ], 'fsmobileReportImportConflict');
-          if (!answer) return lastResult = { ok: false, cancelled: true };
+          if (!answer || !host.unlocked()) return lastResult = { ok: false, cancelled: true };
           if (answer === 'archive') {
             showProgress('Vorhandener Bericht wird im Archiv gesichert …');
             const saved = await transfer.archive();
@@ -154,6 +157,7 @@
             }
           }
         }
+        if (!host.unlocked() || (host.canAccess && !host.canAccess(moduleId))) return lastResult = { ok: false, cancelled: true };
         showProgress('Berichtsdaten werden übernommen …');
         const result = await transfer.apply(candidate.payload);
         if (!result.ok) {
@@ -167,7 +171,7 @@
       } catch (error) {
         progress?.remove(); progress = null;
         lastResult = { ok: false, error: error.message || 'Die Datei konnte nicht importiert werden.' };
-        notice(lastResult.error);
+        if (host.unlocked()) notice(lastResult.error);
         return lastResult;
       } finally {
         progress?.remove(); busy = false; menuButton.disabled = false;

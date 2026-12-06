@@ -59,10 +59,17 @@
   const archiveBackupImportConfirmButton = document.getElementById("archiveBackupImportConfirmButton");
   const OLD_PASS_HASH_KEY = "fsmobile-unified-passhash-v1";
   const AUTH_UNLOCK_KEY = "fsmobile-auth-unlocked-v2";
-  const AUTH_UNLOCK_VALUE = "confirmed";
   const UPDATE_RELOAD_KEY = "fsmobile-update-reload-v1";
   const LAST_BACKUP_KEY = "fsmobile-last-backup-created-at-v1";
-  const REQUIRED_PASS_HASH = "745731644d9e569b873095e3a2a5a3fae47202b83d2d5879397ea14415edee95";
+  const AUTH_FULL_2027_VALUE = "full-2027";
+  const AUTH_FULL_2027_HASH = "7cc0273fd71737e6c19ee7a7d9ea0898e4a801fdd3ca285c31e62b556528bee5";
+  const AUTH_CALCULATION_HASHES = new Map([
+    ["11b5e30535b3c3474c576d37aa82b55f0f673ca373a3a91096b845512b9811dc", "calculation-MAN"],
+    ["d570cb0892c0b4b7d04dde33f34fe713552459b37b90f2a2502f65d05cc18042", "calculation-ING"],
+    ["1ba4936e3d69bfd653f68535fc848f36ff905d8e8e5e3845fdd891cb171b6ff5", "calculation-REU"],
+    ["3fa9284d7c89360aff719f0589743e08983a374593ad564238768fe35f43926f", "calculation-other"]
+  ]);
+  let accessValue = null;
   let isUnlocked = false;
   let activeModuleId = null;
   let previousModuleId = null;
@@ -240,6 +247,25 @@
     "module-accent-maengelbeschreibungen"
   ];
 
+  function isCalculationAccess() {
+    return [...AUTH_CALCULATION_HASHES.values()].includes(accessValue);
+  }
+
+  function validAccess(value) {
+    if ([...AUTH_CALCULATION_HASHES.values()].includes(value)) return value;
+    if (value === AUTH_FULL_2027_VALUE) return value;
+    return null;
+  }
+
+  function canAccessModule(id) {
+    return Boolean(isUnlocked && validAccess(accessValue) && registry[id] &&
+      (!isCalculationAccess() || MENU_SECTIONS.find(section => section.id === "kalkulation").modules.includes(id)));
+  }
+
+  function hasFullAccess() {
+    return Boolean(isUnlocked && validAccess(accessValue) && !isCalculationAccess());
+  }
+
   function normalizeFavoriteIds(value) {
     const source = Array.isArray(value) ? value : [];
     const seen = new Set();
@@ -350,9 +376,9 @@
 
       const header = document.createElement("div");
       header.className = `menu-section-header${isFavoriteSection ? " favorites-section-header" : ""}`;
-      const toggle = document.createElement(isFavoriteSection ? "div" : "button");
+      const toggle = document.createElement(isFavoriteSection || isCalculationAccess() ? "div" : "button");
       toggle.className = "menu-section-toggle";
-      if (isFavoriteSection) {
+      if (isFavoriteSection || isCalculationAccess()) {
         toggle.setAttribute("role", "heading");
         toggle.setAttribute("aria-level", "2");
       } else {
@@ -395,7 +421,8 @@
 
         header.append(toggle, sortButton);
       } else {
-        toggle.append(titleGroup, icon);
+        toggle.append(titleGroup);
+        if (!isCalculationAccess()) toggle.append(icon);
         header.append(toggle);
       }
 
@@ -533,6 +560,7 @@
       }
 
       const setExpanded = expanded => {
+        if (isCalculationAccess()) expanded = true;
         toggle.setAttribute("aria-expanded", String(expanded));
         if (collapseButton) collapseButton.setAttribute("aria-expanded", String(expanded));
         section.classList.toggle("is-collapsed", !expanded);
@@ -541,7 +569,7 @@
         else expandedMenuSections.delete(sectionConfig.id);
       };
 
-      if (!isFavoriteSection) {
+      if (!isFavoriteSection && !isCalculationAccess()) {
         toggle.addEventListener("click", () => setExpanded(toggle.getAttribute("aria-expanded") !== "true"));
       }
       if (collapseButton) {
@@ -568,7 +596,7 @@
     const isSearching = Boolean(query);
     const matchedModuleIds = new Set();
     const favoriteModules = loadFavoriteIds();
-    if (!isSearching) {
+    if (!isSearching && hasFullAccess()) {
       fragment.append(renderMenuSection({
         id: FAVORITES_SECTION_ID,
         title: "Favoriten",
@@ -576,7 +604,7 @@
         modules: favoriteModules
       }, { isFavoriteSection: true, favoriteIds: favoriteModules }));
     }
-    MENU_SECTIONS.forEach(sectionConfig => {
+    MENU_SECTIONS.filter(section => isUnlocked && (!isCalculationAccess() || section.id === "kalkulation")).forEach(sectionConfig => {
       const modules = isSearching
         ? sectionConfig.modules.filter(id => moduleMatchesSearch(id, sectionConfig.id, query))
         : sectionConfig.modules;
@@ -584,7 +612,7 @@
       modules.forEach(id => matchedModuleIds.add(id));
       fragment.append(renderMenuSection(
         Object.assign({}, sectionConfig, { modules }),
-        { forceExpanded: isSearching, favoriteIds: favoriteModules }
+        { forceExpanded: isSearching || isCalculationAccess(), favoriteIds: favoriteModules }
       ));
     });
     if (isSearching && !matchedModuleIds.size) {
@@ -839,6 +867,7 @@
   }
 
   function showArchiveDeleteConfirm() {
+    if (!hasFullAccess()) return;
     if (!archiveDeleteConfirm) return;
     setOptionsStatus("");
     hideBackupSummary();
@@ -847,6 +876,7 @@
   }
 
   function openOptionsDialog() {
+    if (!hasFullAccess()) return;
     if (!optionsOverlay) return;
     window.clearTimeout(optionsCloseTimer);
     setOptionsStatus("");
@@ -876,7 +906,7 @@
 
   function updateMenuOptionsVisibility() {
     const hidden = Boolean(activeModuleId) || !isUnlocked;
-    if (menuOptionsButton) menuOptionsButton.hidden = hidden;
+    if (menuOptionsButton) menuOptionsButton.hidden = hidden || !hasFullAccess();
     if (reportImportButton) reportImportButton.hidden = hidden;
   }
 
@@ -1510,6 +1540,7 @@
   }
 
   async function exportAllArchiveData() {
+    if (!hasFullAccess()) return;
     const originalButtonText = archiveBackupExportButton && archiveBackupExportButton.textContent;
     if (archiveBackupExportButton) {
       archiveBackupExportButton.disabled = true;
@@ -1781,6 +1812,7 @@
   }
 
   async function importArchiveBackupFile(file) {
+    if (!hasFullAccess()) return;
     if (!file) return;
     hideArchiveDeleteConfirm();
     try {
@@ -1805,6 +1837,7 @@
   }
 
   async function confirmPendingBackupImport() {
+    if (!hasFullAccess()) return;
     const payload = pendingBackupImportPayload;
     const summary = pendingBackupImportSummary;
     pendingBackupImportPayload = null;
@@ -1830,6 +1863,7 @@
   }
 
   async function deleteAllArchiveData() {
+    if (!hasFullAccess()) return;
     hideArchiveDeleteConfirm();
     try {
       const { archiveKeys, pointerKeys } = collectArchiveStorageKeys();
@@ -1888,7 +1922,7 @@
         ? options.favoriteIds.includes(id)
         : loadFavoriteIds().includes(id);
       const sourceSectionId = options.sourceSectionId || sectionId;
-      card.className = `module-card has-card-actions${options.isFavoriteSection ? " favorite-card" : ""}`;
+      card.className = `module-card${isCalculationAccess() ? "" : " has-card-actions"}${options.isFavoriteSection ? " favorite-card" : ""}`;
       if (options.isFavoriteSection && sourceSectionId) {
         card.classList.add(`favorite-card-accent-${sourceSectionId}`);
       }
@@ -1914,7 +1948,7 @@
           createFavoriteButton(id, true)
         );
         card.append(controls);
-      } else {
+      } else if (!isCalculationAccess()) {
         card.append(createFavoriteButton(id, isFavorite));
       }
 
@@ -2323,7 +2357,7 @@
 
   function updateQuickSwitchButton() {
     if (!quickSwitchButton) return;
-    const canSwitch = Boolean(activeModuleId && previousModuleId && previousModuleId !== activeModuleId && registry[previousModuleId]);
+    const canSwitch = Boolean(activeModuleId && previousModuleId && previousModuleId !== activeModuleId && canAccessModule(previousModuleId));
     quickSwitchButton.hidden = !canSwitch;
     quickSwitchButton.disabled = !canSwitch;
     if (canSwitch) {
@@ -2650,6 +2684,7 @@
   }
 
   function loadModuleContent(id, module, replaceHistory) {
+    if (!canAccessModule(id)) return;
     finishTitleStartAnimation();
     const html = decorateModuleHtml(module.html, id, module.title);
     activeModuleId = id;
@@ -2690,6 +2725,11 @@
       return;
     }
 
+    if (!canAccessModule(id)) {
+      history.replaceState({ module: null }, "", location.pathname);
+      showMenu(true);
+      return;
+    }
     let module = registry[id];
     if (!module) return;
 
@@ -2721,7 +2761,7 @@
       }
     }
 
-    if (requestId !== moduleOpenRequest) return;
+    if (requestId !== moduleOpenRequest || !canAccessModule(id)) return;
     rememberPreviousModule(id);
 
     if (shouldAnimateQuickSwitch) {
@@ -2752,7 +2792,7 @@
     updateMenuOptionsVisibility();
     backButton.hidden = true;
     updateQuickSwitchButton();
-    subtitle.textContent = "Menüauswahl";
+    subtitle.textContent = isCalculationAccess() ? "Kalkulation" : "Menüauswahl";
     scheduleMenuScrollReset();
     switchToMenuView(() => {
       frame.srcdoc = "";
@@ -3076,6 +3116,7 @@
   window.FSMOBILE_UI?.setActionHandler(activateFrameAction);
 
   async function openReportForImport(id) {
+    if (!canAccessModule(id)) throw new Error("Dieses Modul ist für diesen Zugang nicht freigeschaltet.");
     if (activeModuleId === id && frame.contentWindow?.FSMOBILE_REPORT_TRANSFER) return frame.contentWindow;
     let cancelWait;
     const ready = new Promise((resolve, reject) => {
@@ -3104,7 +3145,8 @@
       .map(id => ({ id, title: moduleDisplayName(id) })),
     calculationModules: MENU_SECTIONS.find(section => section.id === "kalkulation").modules
       .filter(id => registry[id]?.apiContract?.capabilities?.import),
-    unlocked: () => isUnlocked,
+    unlocked: () => isUnlocked && Boolean(validAccess(accessValue)),
+    canAccess: canAccessModule,
     open: openReportForImport,
     flush: flushActiveModuleState,
     reload: id => loadModuleContent(id, registry[id], true),
@@ -12584,7 +12626,7 @@ align-self: flex-start !important;
   }
 
   function hasStoredAccess() {
-    return localStorage.getItem(AUTH_UNLOCK_KEY) === AUTH_UNLOCK_VALUE;
+    return validAccess(localStorage.getItem(AUTH_UNLOCK_KEY));
   }
 
   function configureAuthText() {
@@ -12596,21 +12638,40 @@ align-self: flex-start !important;
   }
 
   function showAuth() {
-    if (hasStoredAccess()) {
-      unlockApp();
+    const storedAccess = hasStoredAccess();
+    if (storedAccess) {
+      unlockApp(storedAccess);
       return;
     }
     configureAuthText();
+    [topbar, menuView, moduleView].forEach(element => { if (element) element.inert = true; });
     authOverlay.hidden = false;
     window.setTimeout(() => authCode.focus(), 50);
   }
 
-  function unlockApp() {
+  function unlockApp(value) {
+    accessValue = validAccess(value);
+    if (!accessValue) return;
     isUnlocked = true;
+    if (activeModuleId && !canAccessModule(activeModuleId)) {
+      activeModuleId = null;
+      previousModuleId = null;
+      moduleOpenRequest += 1;
+      clearModuleActionBar();
+      frame.srcdoc = "";
+      moduleView.hidden = true;
+      menuView.hidden = false;
+      if (topbar) topbar.classList.remove("is-module-active");
+      history.replaceState({ module: null }, "", location.pathname);
+    }
+    renderMenu();
     authError.textContent = "";
     authCode.value = "";
     authOverlay.hidden = true;
+    [topbar, menuView, moduleView].forEach(element => { if (element) element.inert = false; });
     updateMenuOptionsVisibility();
+    // Keep an already open, authorized form intact.
+    if (activeModuleId && canAccessModule(activeModuleId) && !moduleView.hidden) return;
     handleRoute(true);
   }
 
@@ -12639,10 +12700,17 @@ align-self: flex-start !important;
     authSubmit.textContent = "Wird geprüft …";
     try {
       const hash = await digest(value);
-      if (hash === REQUIRED_PASS_HASH) {
-        localStorage.setItem(AUTH_UNLOCK_KEY, AUTH_UNLOCK_VALUE);
+      const access = AUTH_CALCULATION_HASHES.get(hash) ||
+        (hash === AUTH_FULL_2027_HASH ? AUTH_FULL_2027_VALUE : null);
+      if (access) {
+        if ([...AUTH_CALCULATION_HASHES.values()].includes(access) && activeModuleId && getModuleSectionId(activeModuleId) !== "kalkulation") {
+          const outcome = flushActiveModuleState();
+          if (!outcome.ok) throw new Error("Der bisherige Entwurf konnte nicht gespeichert werden.");
+        }
+        localStorage.setItem(AUTH_UNLOCK_KEY, access);
+        if (localStorage.getItem(AUTH_UNLOCK_KEY) !== access) throw new Error("Freischaltung konnte nicht gespeichert werden.");
         localStorage.removeItem(OLD_PASS_HASH_KEY);
-        unlockApp();
+        unlockApp(access);
         return;
       }
       authError.textContent = "Passwort ist nicht korrekt.";

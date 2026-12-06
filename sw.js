@@ -1,6 +1,6 @@
-const CACHE_NAME = "fsmobile-v380";
-const APP_VERSION = "2026-12-06-v380";
-// V380 keeps Nass/Trocken remarks and signatures separate across PDF pages.
+const CACHE_NAME = "fsmobile-v381";
+const APP_VERSION = "2026-12-06-v381";
+// V381 enables only the new full-access and calculation passwords.
 const CACHE_PREFIX = "fsmobile-v";
 const CACHE_BUDGET_MIB = 45;
 const MAX_CACHE_BYTES = CACHE_BUDGET_MIB * 1024 * 1024;
