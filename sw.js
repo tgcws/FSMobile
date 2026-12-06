@@ -1,6 +1,6 @@
-const CACHE_NAME = "fsmobile-v379";
-const APP_VERSION = "2026-12-02-v379";
-// V379 adds a neutral slash option for Feuerloescher BetrSichV Kategorie I-II.
+const CACHE_NAME = "fsmobile-v380";
+const APP_VERSION = "2026-12-06-v380";
+// V380 keeps Nass/Trocken remarks and signatures separate across PDF pages.
 const CACHE_PREFIX = "fsmobile-v";
 const CACHE_BUDGET_MIB = 45;
 const MAX_CACHE_BYTES = CACHE_BUDGET_MIB * 1024 * 1024;
